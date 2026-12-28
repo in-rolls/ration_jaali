@@ -35,8 +35,10 @@ def build_issues(
         p,
     ).fetchone()[0]
 
-    zero = con.execute(
-        """SELECT name AS file, 'zero_byte' AS issue, 'size=0' AS detail
+    sizes = con.execute(
+        """SELECT name AS file,
+                  CASE WHEN size IS NULL THEN 'unknown_size' ELSE 'zero_byte' END AS issue,
+                  CASE WHEN size IS NULL THEN 'missing size' ELSE 'size=0' END AS detail
            FROM read_parquet(?) WHERE size IS NULL OR size = 0""",
         p,
     ).fetchdf()
@@ -65,7 +67,7 @@ def build_issues(
     ).fetchdf()
     con.close()
 
-    frames = [zero, nonjpeg, nonnum, badlen]
+    frames = [sizes, nonjpeg, nonnum, badlen]
 
     if hashes is not None and not hashes.empty:
         unreadable = hashes[hashes["error"].notna()][["name", "error"]].rename(
@@ -77,6 +79,8 @@ def build_issues(
     for label, groups in (("exact", exact_groups), ("near", near_groups)):
         if groups is None or groups.empty:
             continue
+        if label == "exact":
+            groups = groups[groups["total_bytes"] > 0]
         big = groups[groups["member_count"] >= LARGE_CLUSTER]
         for _, g in big.iterrows():
             frames.append(

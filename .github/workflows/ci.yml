@@ -9,8 +9,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Install lint + build deps
@@ -18,11 +18,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install black isort flake8 .
       - name: black
-        run: black --check jaali
+        run: black --check jaali tests
       - name: isort
-        run: isort --check-only jaali
+        run: isort --check-only jaali tests
       - name: flake8
-        run: flake8 jaali
+        run: flake8 jaali tests
       - name: import check
         run: |
           python -c "import jaali, jaali.cli, jaali.forensics, jaali.cluster_review, jaali.perceptual"
+      - name: Synthetic metadata tests
+        run: python -m unittest discover -s tests

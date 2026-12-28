@@ -1,19 +1,16 @@
 """Forensic enrichment + detector suite over Rajasthan PDS card metadata
 (Dataverse FIFZEX), joined to the duplicate-photo clusters from image dedup.
 
-Detectors ("fires"):
-  1. photo_reuse   one byte-identical photo (MD5) shared by many cards, enriched
-                   with card type / names / shops / geography. Strongest when one
-                   photo spans MANY DISTINCT names and shops on subsidised cards.
-  2. dup_identity  the same person (Applicant_Name + Father_Name) on >1 card
-                   within the same village - duplicate-beneficiary enrolment.
-  3. cross signal  cards that trip BOTH (a photo cluster AND a duplicate identity).
+These are counts of repeated files, rows sharing name and village fields,
+and overlapping card keys. None establishes a common identity or fraud.
+The matched_cards field counts joined rows with a recorded card type.
+A file can match more than one row.
 
 Data facts that shaped this:
   - Card_Type codes: APL (above poverty line) vs subsidised BPL/SB/AN/AP/AS/LS.
   - Mobile_Number is only "Available/Not Available" (no real number) -> not usable.
   - Photo_Path is just ./html/rural/<own card>.jpg -> 1:1 with the card, so it
-    carries no independent photo-reuse signal; MD5 bytes are the truth.
+    carries no independent file-reuse signal.
 
 Join key: image filename = Ration_Card_Number zero-padded to 12 digits.
 All heavy work is DuckDB over the gzipped CSVs - memory-safe on a laptop.
@@ -62,7 +59,7 @@ def run(out: Path, data_dir: Path) -> dict:
     )
     n_cards = con.execute("SELECT count(*) FROM cards").fetchone()[0]
 
-    # ---- explode photo clusters -> (group_id, card_id12) ----
+    # Older group files can include all the empty objects in a single group.
     con.execute(
         """
         CREATE TABLE members AS
@@ -72,6 +69,7 @@ def run(out: Path, data_dir: Path) -> dict:
             SELECT group_id, md5, member_count,
                    unnest(string_split(members, '; ')) AS m
             FROM read_csv_auto(?, header=true)
+            WHERE CAST(total_bytes AS BIGINT) > 0
         )
         """,
         [str(groups_csv)],
