@@ -1,4 +1,4 @@
-"""Stage 1 - exact byte-identical duplicates from stored MD5 (no downloads).
+"""Stage 1 - duplicate nonempty files from stored MD5 (no downloads).
 
 Two objects with the same md5 are byte-identical (cross-checked against crc32c).
 Runs as a DuckDB aggregation over the manifest parquet so it scales to tens of
@@ -28,7 +28,7 @@ def find_exact(parquet_path: Path, out: Path) -> tuple[int, int, pd.DataFrame]:
                min(name)                 AS keeper,
                list(name ORDER BY name)  AS members
         FROM read_parquet(?)
-        WHERE md5 IS NOT NULL
+        WHERE md5 IS NOT NULL AND size > 0
         GROUP BY md5
         HAVING count(*) > 1
         ORDER BY member_count DESC

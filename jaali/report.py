@@ -34,7 +34,11 @@ def write_summary(out: Path, cost: dict | None = None) -> Path:
         if (out / "phashes.parquet").exists()
         else pd.DataFrame()
     )
-    ex_e, ex_g = _read(out, "exact_edges.csv"), _read(out, "exact_groups.csv")
+    ex_g = _read(out, "exact_groups.csv")
+    # A cached run may predate the size check in stage 1.
+    if not ex_g.empty:
+        ex_g = ex_g[ex_g["total_bytes"] > 0]
+    excess = int(ex_g["member_count"].sum()) - len(ex_g) if not ex_g.empty else 0
     nr_e, nr_g = _read(out, "near_edges.csv"), _read(out, "near_groups.csv")
     issues = _read(out, "issues.csv")
 
@@ -46,9 +50,9 @@ def write_summary(out: Path, cost: dict | None = None) -> Path:
         L.append(f"- Images hashed: **{len(hashes):,}** ({n_err:,} unreadable)")
     L.append("")
 
-    L.append("## Exact (byte-identical) duplicates")
+    L.append("## Exact duplicates among nonempty files")
     L.append(f"- Duplicate groups: **{len(ex_g):,}**")
-    L.append(f"- Redundant files (could be removed, keeping 1 per group): **{len(ex_e):,}**")
+    L.append(f"- Copies beyond the first file per group: **{excess:,}**")
     if not ex_g.empty:
         top = ex_g.sort_values("member_count", ascending=False).head(5)
         L.append("- Largest groups:")

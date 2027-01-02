@@ -6,9 +6,8 @@
 `jaali` is a forensic toolkit for Indian **PDS (Public Distribution System /
 ration) data**. It finds duplicate and suspicious ration-card *images* in a
 Google Cloud Storage bucket and joins them to the PDS *relational tables* to
-surface fraud signals — one photo used across many cards, the same person
-holding multiple cards, ghost beneficiaries — with reproducible, offline HTML
-review viewers. **Report only — it never modifies the source data.**
+summarize repeated files and metadata values in offline HTML review viewers.
+**Report only — it never modifies the source data.**
 
 > ⚠️ **Privacy / PII.** The inputs and every output (manifests, duplicate
 > clusters, applicant names, card numbers, face thumbnails, annotations)
@@ -38,7 +37,7 @@ Built for the Rajasthan PDS corpus:
 | Stage | Method | Cost |
 |---|---|---|
 | `0` manifest | List objects + metadata (name, size, content-type, **MD5**, crc32c) → streamed parquet | GCS list ops — ~free |
-| `1` exact | Group by GCS-stored **MD5** → byte-identical files (DuckDB; no downloads) | ~free |
+| `1` exact | Group nonempty files by GCS-stored **MD5** (DuckDB, no downloads) | ~free |
 | `2` near | Download pixels, **dHash + pHash** (256-bit), cluster within a Hamming threshold via a **BK-tree** | ~$4 / 10M in-region |
 | `issues` | Zero-byte / non-jpeg / unreadable, anomalous filenames, suspiciously large clusters | free |
 | `viewer` | Static **offline HTML** to annotate a sample of flagged pairs | free |
@@ -52,25 +51,31 @@ hash is within a small Hamming distance — **dHash** (gradient; robust to
 re-compression / brightness) `≤ --dhash-max` (default 6) **or** **pHash** (DCT
 structure; robust to crop/scale) `≤ --phash-max` (default 8), i.e. ≤ ~2–3 % of
 bits differ. Matches are unioned into groups; a BK-tree avoids O(n²) comparison.
-Exact (MD5) dups are a strict subset, annotated `also_exact`.
+The `also_exact` field marks near-duplicate pairs with matching file hashes.
+
+Stage 1 requires a known positive size and a stored hash. The issues report
+lists zero-byte files and unknown sizes separately. A group of three nonempty
+files contributes three members and two copies beyond the first. Rebuild the
+exact groups and dependent outputs together when using an older manifest.
+Group numbers can change between runs.
 
 ### Forensic detectors (`python -m jaali.forensics`)
 
-Joins the duplicate-photo clusters to the PDS card metadata and grades suspicion:
+The reports describe patterns in file and table records. Matching files can be
+templates or unreadable images. These patterns alone cannot establish that two
+records describe the same person or that fraud occurred.
 
-1. **Photo impersonation** — one byte-identical photo (MD5) registered under
-   **many distinct applicant names** across multiple shops; strongest on
-   subsidised (BPL/AAY) cards. *(Real example in the Rajasthan data: one face on
-   1,078 cards under 943 different names across 42 fair-price shops.)*
-2. **Duplicate identity** — same `Applicant_Name + Father_Name` in the same
-   village on more than one card (duplicate-beneficiary enrolment).
-3. **Cross signal** — cards that trip *both* a photo cluster and a duplicate
-   identity (highest confidence).
+1. **File reuse** groups nonempty files by their stored hash and summarizes
+   the matching table rows.
+2. **Repeated name fields** counts rows sharing `Applicant_Name`, `Father_Name`
+   and village.
+3. **Overlap** counts distinct card keys in both groups.
 
-Outputs: `fire1_photo_reuse.csv`, `fire2_duplicate_identity.csv`,
-`forensic_summary.csv`. Heuristic note: near-blank template images (~600–1000 B)
-and the rare corrupt file are flagged separately so they are not mistaken for
-real impersonation; size + the viewer resolve them.
+Outputs include `fire1_photo_reuse.csv`, `fire2_duplicate_identity.csv` and
+`forensic_summary.csv`. The fields `matched_cards` and `photo_dup_cards_matched`
+count joined rows with a recorded card type. Repeated keys can contribute
+several rows for one file. `n_subsidised` and `photo_dup_cards_subsidised`
+likewise count rows.
 
 ### Review viewers (`python -m jaali.cluster_review`)
 

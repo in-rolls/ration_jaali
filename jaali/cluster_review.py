@@ -138,6 +138,8 @@ def build(
 ) -> Path:
     groups_csv = out / "exact_groups.csv"
     groups = pd.read_csv(groups_csv)
+    if groups.empty or not (groups["total_bytes"] > 0).any():
+        raise ValueError("No nonempty duplicate groups to review")
     ann = annotate(groups)
     ann.to_csv(out / "clusters_annotated.csv", index=False)
 
