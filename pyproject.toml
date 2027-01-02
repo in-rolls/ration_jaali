@@ -7,16 +7,16 @@ name = "jaali"
 version = "0.1.0"
 description = "Forensic toolkit for Indian PDS (ration) data: image dedup + fraud detection"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 license = { text = "MIT" }
 authors = [{ name = "in-rolls" }]
 keywords = ["pds", "ration-card", "fraud-detection", "image-dedup", "perceptual-hash", "forensics", "india"]
 classifiers = [
+    "Programming Language :: Python :: 3.14",
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.11",
     "Topic :: Scientific/Engineering :: Image Processing",
 ]
 dependencies = [
@@ -46,7 +46,7 @@ packages = ["jaali"]
 
 [tool.black]
 line-length = 100
-target-version = ["py311"]
+target-version = ["py314"]
 
 [tool.isort]
 profile = "black"
