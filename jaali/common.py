@@ -32,7 +32,7 @@ def md5_b64_to_hex(b64: str | None) -> str | None:
         return None
     try:
         return binascii.hexlify(base64.b64decode(b64)).decode("ascii")
-    except (binascii.Error, ValueError):
+    except binascii.Error, ValueError:
         return None
 
 
